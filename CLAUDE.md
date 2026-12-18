@@ -84,6 +84,35 @@ Inter 600 · #000000 / #ffffff only · no `text-transform: uppercase` · no `bor
 
 ---
 
+### 2026-12-17 — Graphic Design portfolio section for album covers (index.html, admin.html)
+
+**What changed:** Added a new "Graphic Design" category to the portfolio for displaying album covers and other graphic work.
+
+**index.html:**
+- "Graphic Design" added to the Work dropdown filter (`data-cat="design"`).
+- `loadAll()` now fetches `/designs.json` from Firebase in parallel with `/videos.json`. Design entries are merged into `allVideos` and sorted/rendered alongside videos.
+- `makeTile()` detects `v.type === 'design'` and skips the play button and platform badge for design tiles.
+- `openModal()` has a new `design` branch: shows the full image in `#modalExtContent` with the dark overlay and "Watch on" button hidden — just the image.
+- `closeModal()` restores overlay and button display on close.
+
+**admin.html:**
+- New "Graphic Design" sidebar section with count badge (`#cnt-design`).
+- New `#designPanel` with its own stats bar (Total / Featured / Visible / Hidden), save bar, search, drag-to-reorder list, and "+ Add Design" button.
+- New `#addDesignModal`: title input + image upload (square 1:1) + Featured toggle.
+- Images upload to Firebase Storage at `designs/{id}`. Entries stored at `db.ref('designs')`.
+- Design entries: `{ id, title, imageUrl, thumbnail, aspectRatio:'1:1', portrait:false, category:'design', categoryLabel:'Graphic Design', tags:['design'], type:'design', featured, visible, order, addedAt }`.
+- `loadDesigns()` called on auth — runs alongside `loadVideos()`.
+- Cmd+S saves designs when the design panel is active (`designDirty`).
+- `hidePanels()` updated to include `designPanel`.
+
+**Watch out for:**
+- Design entries are stored in a separate `/designs` Firebase node, not `/videos`. The public site reads both.
+- `thumbnail` and `imageUrl` on design entries are the same value (Firebase Storage URL). `makeTile` reads `v.thumbnail`; `openModal` reads `v.imageUrl || v.thumbnail`.
+- Deleting a design from admin does NOT blocklist it (designs have no YouTube ID, no sync to protect against). The entry is simply removed from the `designs` array and re-saved.
+- All design pieces are hardcoded as `aspectRatio: '1:1'` — no ratio selector in the admin modal.
+
+---
+
 ### 2026-11-07 — Fix sync import freezing the page (admin.html)
 
 **What changed:** `confirmSyncImport()` now closes the modal before the async Firebase write, and wraps everything in try/catch/finally.
