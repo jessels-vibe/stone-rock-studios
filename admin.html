@@ -353,6 +353,8 @@ src="https://www.facebook.com/tr?id=1275243804483057&ev=PageView&noscript=1"
       <div class="sidebar-item" data-filter="hidden" onclick="filterSidebar(this)">Hidden <span class="sidebar-count" id="cnt-hidden">0</span></div>
       <div class="sidebar-item" data-filter="portrait" onclick="filterSidebar(this)">↕ Vertical <span class="sidebar-count" id="cnt-portrait">0</span></div>
       <div class="sidebar-item" data-filter="dupes" onclick="filterSidebar(this)">⚠ Duplicates <span class="sidebar-count" id="cnt-dupes">0</span></div>
+      <div class="sidebar-label">Graphic Design</div>
+      <div class="sidebar-item" data-filter="design" onclick="filterSidebar(this)">◼ All Designs <span class="sidebar-count" id="cnt-design">0</span></div>
       <div class="sidebar-label">Analytics</div>
       <div class="sidebar-item" data-filter="traffic" onclick="filterSidebar(this)">↗ Traffic</div>
       <div class="sidebar-item" data-filter="campaigns" onclick="filterSidebar(this)">◈ Campaigns <span class="sidebar-count" id="cnt-campaigns"></span></div>
@@ -526,6 +528,45 @@ src="https://www.facebook.com/tr?id=1275243804483057&ev=PageView&noscript=1"
       <div id="campaignsPanel" style="display:none">
         <iframe src="/ad-dashboard/" title="Ad Campaign Manager"></iframe>
       </div>
+
+      <div id="designPanel" style="display:none">
+        <!-- SAVE BAR -->
+        <div class="save-bar" id="designSaveBar">
+          <div class="save-bar-text"><span class="dot"></span> Unsaved changes</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-ghost" onclick="discardDesigns()">Discard</button>
+            <button class="btn btn-success" onclick="saveDesigns()">Save &amp; Publish</button>
+          </div>
+        </div>
+        <!-- STATS -->
+        <div class="stats-bar">
+          <div class="stat"><div class="stat-num" id="dstatTotal">0</div><div class="stat-label">Total</div></div>
+          <div class="stat"><div class="stat-num" style="color:var(--yellow)" id="dstatFeatured">0</div><div class="stat-label">Featured</div></div>
+          <div class="stat"><div class="stat-num" style="color:var(--green)" id="dstatVisible">0</div><div class="stat-label">Visible</div></div>
+          <div class="stat"><div class="stat-num" style="color:var(--red)" id="dstatHidden">0</div><div class="stat-label">Hidden</div></div>
+        </div>
+        <!-- HEADER -->
+        <div class="main-header">
+          <div>
+            <div class="main-title">Graphic Design</div>
+            <div class="main-sub">Album covers &amp; design work · drag to reorder · save when done</div>
+          </div>
+          <button class="btn btn-ghost" onclick="openAddDesignModal()">+ Add Design</button>
+        </div>
+        <!-- TOOLBAR -->
+        <div class="toolbar">
+          <input class="search-input" type="text" placeholder="Search by title..." oninput="searchDesigns(this.value)">
+        </div>
+        <!-- LIST HEADER -->
+        <div class="list-header">
+          <span style="width:22px"></span>
+          <span style="width:80px" class="list-header-label">Image</span>
+          <span style="flex:1" class="list-header-label">Title</span>
+          <span style="width:160px" class="list-header-label">Toggles</span>
+          <span style="width:24px"></span>
+        </div>
+        <div class="video-list" id="designList"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -651,6 +692,31 @@ src="https://www.facebook.com/tr?id=1275243804483057&ev=PageView&noscript=1"
   </div>
 </div>
 
+<!-- ADD DESIGN MODAL -->
+<div class="modal-backdrop" id="addDesignModal">
+  <div class="modal-box">
+    <button class="modal-close-btn" onclick="closeAddDesignModal()">✕</button>
+    <div class="modal-title">Add Design</div>
+    <div class="form-group">
+      <label class="form-label">Title</label>
+      <input class="form-input" type="text" id="newDesignTitle" placeholder="Album or project name">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Image (square 1:1)</label>
+      <div class="manual-thumb-drop" id="designThumbDrop" onclick="document.getElementById('designImgInput').click()" style="height:140px">
+        <img id="designThumbPreviewImg" src="" alt="" style="display:none;width:100%;height:100%;object-fit:cover">
+        <span id="designThumbLabel" style="font-size:11px;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase">↑ Upload Image</span>
+      </div>
+      <input type="file" id="designImgInput" accept="image/*" style="display:none" onchange="previewDesignImg(this)">
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      <span class="toggle-pill toggle-featured" id="newDesignFeaturedToggle" onclick="this.classList.toggle('on')">★ Featured</span>
+    </div>
+    <div class="fetch-error" id="newDesignError"></div>
+    <button class="btn btn-primary" style="width:100%;margin-top:4px" id="newDesignAddBtn" onclick="confirmAddDesign()">Upload &amp; Add</button>
+  </div>
+</div>
+
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
@@ -751,6 +817,7 @@ auth.onAuthStateChanged(user => {
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('adminScreen').style.display = 'block';
     loadVideos();
+    loadDesigns();
   } else {
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('adminScreen').style.display = 'none';
@@ -1386,13 +1453,20 @@ function bulkDelete() {
 }
 
 // ── FILTER / SEARCH ──
+function showDesignPanel() {
+  hidePanels();
+  document.getElementById('designPanel').style.display = '';
+  renderDesignAll();
+}
+
 function filterSidebar(el) {
   document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
   el.classList.add('active');
   currentFilter = el.dataset.filter;
-  if (currentFilter === 'traffic') { showTrafficPanel(); return; }
+  if (currentFilter === 'traffic')   { showTrafficPanel();   return; }
   if (currentFilter === 'campaigns') { showCampaignsPanel(); return; }
-  if (currentFilter === 'ads') { showAdsPanel(); return; }
+  if (currentFilter === 'ads')       { showAdsPanel();       return; }
+  if (currentFilter === 'design')    { showDesignPanel();    return; }
   showVideoPanel();
   document.getElementById('mainTitle').textContent = el.textContent.replace(/\d+/g,'').trim();
   renderList();
@@ -1581,7 +1655,247 @@ document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 's') {
     e.preventDefault();
     if (dirty) saveChanges();
+    else if (designDirty) saveDesigns();
   }
+});
+
+// ── DESIGN MANAGEMENT ──
+let designs = [];
+let designDirty = false;
+let designDragSrc = null;
+let designSearchQuery = '';
+let designImgFile = null;
+
+async function loadDesigns() {
+  try {
+    const snap = await db.ref('designs').get();
+    const data = snap.val();
+    designs = data ? Object.values(data).sort((a, b) => a.order - b.order) : [];
+    designDirty = false;
+    renderDesignAll();
+  } catch(e) { console.error('Failed to load designs:', e); }
+}
+
+function markDesignDirty() {
+  designDirty = true;
+  document.getElementById('designSaveBar').classList.add('visible');
+}
+
+async function saveDesigns() {
+  const btn = document.getElementById('saveBtn');
+  btn.textContent = 'Saving...'; btn.disabled = true; setStatus('Saving...');
+  try {
+    designs.forEach((d, i) => d.order = i);
+    const obj = {};
+    designs.forEach(d => { obj[d.id] = d; });
+    await db.ref('designs').set(obj);
+    designDirty = false;
+    document.getElementById('designSaveBar').classList.remove('visible');
+    btn.textContent = '✓ Saved';
+    btn.style.background = 'var(--green)'; btn.style.color = '#000';
+    setStatus('Saved ✓');
+    setTimeout(() => { btn.textContent = 'Save Changes'; btn.style.background = ''; btn.style.color = ''; btn.disabled = false; setStatus(''); }, 2000);
+  } catch(e) {
+    btn.textContent = 'Error — Retry'; btn.style.background = 'var(--red)'; btn.disabled = false;
+    setStatus('Save failed: ' + e.message);
+    setTimeout(() => { btn.textContent = 'Save Changes'; btn.style.background = ''; }, 3000);
+  }
+}
+
+function discardDesigns() {
+  if (!confirm('Discard all unsaved changes?')) return;
+  loadDesigns();
+}
+
+function getFilteredDesigns() {
+  if (!designSearchQuery) return designs;
+  const q = designSearchQuery.toLowerCase();
+  return designs.filter(d => d.title.toLowerCase().includes(q));
+}
+
+function renderDesignAll() { renderDesignStats(); renderDesignList(); }
+
+function renderDesignStats() {
+  document.getElementById('dstatTotal').textContent    = designs.length;
+  document.getElementById('dstatFeatured').textContent = designs.filter(d => d.featured).length;
+  document.getElementById('dstatVisible').textContent  = designs.filter(d => d.visible).length;
+  document.getElementById('dstatHidden').textContent   = designs.filter(d => !d.visible).length;
+  document.getElementById('cnt-design').textContent    = designs.length;
+}
+
+function renderDesignList() {
+  const list = document.getElementById('designList');
+  const filtered = getFilteredDesigns();
+  list.innerHTML = '';
+
+  if (!filtered.length) {
+    list.innerHTML = '<div style="padding:40px;text-align:center;font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted)">No designs found</div>';
+    return;
+  }
+
+  filtered.forEach(d => {
+    const masterIdx = designs.indexOf(d);
+    const row = document.createElement('div');
+    row.className = `video-row${!d.visible ? ' is-hidden' : ''}`;
+    row.dataset.designid = d.id;
+    row.draggable = true;
+
+    row.innerHTML = `
+      <span class="drag-handle">⠿</span>
+      <span class="video-order">${masterIdx + 1}</span>
+      <div class="video-thumb-wrap">
+        <div class="video-thumb" style="width:45px;height:45px">
+          <img src="${d.imageUrl}" alt="" loading="lazy">
+        </div>
+      </div>
+      <div class="video-info">
+        <div class="video-info-left">
+          <input class="video-title-input" value="${esc(d.title)}" placeholder="Title..." oninput="updateDesignField('${d.id}','title',this.value)" ondragstart="event.stopPropagation()">
+          <div class="video-meta-row"><span class="video-id">${d.id}</span></div>
+        </div>
+      </div>
+      <div class="toggle-group">
+        <span class="toggle-pill toggle-featured${d.featured ? ' on' : ''}" onclick="toggleDesignField('${d.id}','featured',this)">★ Featured</span>
+        <span class="toggle-pill ${d.visible ? 'toggle-visible on' : 'toggle-hidden-pill on'}" onclick="toggleDesignVisible('${d.id}',this)">${d.visible ? '● Visible' : '✕ Hidden'}</span>
+      </div>
+      <button class="delete-btn" onclick="deleteDesign('${d.id}')">✕</button>
+    `;
+
+    row.addEventListener('dragstart', e => {
+      designDragSrc = d.id;
+      row.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+
+    row.addEventListener('dragend', () => {
+      document.querySelectorAll('#designList .video-row').forEach(r => r.classList.remove('dragging', 'drag-over'));
+      sinkHiddenDesignsToBottom();
+      renderDesignAll();
+    });
+
+    row.addEventListener('dragover', e => {
+      e.preventDefault();
+      if (d.id === designDragSrc) return;
+      document.querySelectorAll('#designList .video-row').forEach(r => r.classList.remove('drag-over'));
+      row.classList.add('drag-over');
+      const srcIdx = designs.findIndex(x => x.id === designDragSrc);
+      const tgtIdx = designs.indexOf(d);
+      if (srcIdx !== -1 && tgtIdx !== -1 && srcIdx !== tgtIdx) {
+        const rect = row.getBoundingClientRect();
+        const insertAfter = e.clientY > rect.top + rect.height / 2;
+        const [moved] = designs.splice(srcIdx, 1);
+        const adjustedIdx = insertAfter
+          ? (tgtIdx >= srcIdx ? tgtIdx : tgtIdx + 1)
+          : (tgtIdx <= srcIdx ? tgtIdx : tgtIdx - 1);
+        designs.splice(Math.max(0, adjustedIdx), 0, moved);
+        markDesignDirty();
+      }
+    });
+
+    list.appendChild(row);
+  });
+}
+
+function updateDesignField(id, field, value) {
+  const d = designs.find(x => x.id === id);
+  if (d) { d[field] = value; markDesignDirty(); }
+}
+
+function toggleDesignField(id, field, el) {
+  const d = designs.find(x => x.id === id);
+  if (!d) return;
+  d[field] = !d[field];
+  el.classList.toggle('on', d[field]);
+  markDesignDirty(); renderDesignStats();
+}
+
+function sinkHiddenDesignsToBottom() {
+  const visible = designs.filter(d => d.visible);
+  const hidden  = designs.filter(d => !d.visible);
+  designs.length = 0;
+  designs.push(...visible, ...hidden);
+  designs.forEach((d, i) => d.order = i);
+}
+
+function toggleDesignVisible(id, el) {
+  const d = designs.find(x => x.id === id);
+  if (!d) return;
+  d.visible = !d.visible;
+  sinkHiddenDesignsToBottom();
+  markDesignDirty(); renderDesignAll();
+}
+
+function deleteDesign(id) {
+  const d = designs.find(x => x.id === id);
+  if (!d || !confirm(`Delete "${d.title}"?`)) return;
+  designs = designs.filter(x => x.id !== id);
+  markDesignDirty(); renderDesignAll();
+}
+
+function searchDesigns(q) { designSearchQuery = q; renderDesignList(); }
+
+// ── ADD DESIGN MODAL ──
+function openAddDesignModal() {
+  document.getElementById('addDesignModal').classList.add('open');
+  document.getElementById('newDesignTitle').value = '';
+  const img = document.getElementById('designThumbPreviewImg');
+  img.src = ''; img.style.display = 'none';
+  document.getElementById('designThumbLabel').style.display = '';
+  document.getElementById('designImgInput').value = '';
+  document.getElementById('newDesignFeaturedToggle').classList.remove('on');
+  document.getElementById('newDesignError').textContent = '';
+  document.getElementById('newDesignAddBtn').textContent = 'Upload & Add';
+  document.getElementById('newDesignAddBtn').disabled = false;
+  designImgFile = null;
+}
+
+function closeAddDesignModal() {
+  document.getElementById('addDesignModal').classList.remove('open');
+}
+
+function previewDesignImg(input) {
+  const file = input.files[0];
+  if (!file) return;
+  designImgFile = file;
+  const img = document.getElementById('designThumbPreviewImg');
+  img.src = URL.createObjectURL(file);
+  img.style.display = 'block';
+  document.getElementById('designThumbLabel').style.display = 'none';
+}
+
+async function confirmAddDesign() {
+  const title = document.getElementById('newDesignTitle').value.trim();
+  const err   = document.getElementById('newDesignError');
+  err.textContent = '';
+  if (!title)        { err.textContent = 'Title is required.';  return; }
+  if (!designImgFile){ err.textContent = 'Image is required.'; return; }
+
+  const btn = document.getElementById('newDesignAddBtn');
+  btn.textContent = 'Uploading...'; btn.disabled = true;
+  try {
+    const id  = 'design_' + Date.now();
+    const ref = storage.ref(`designs/${id}`);
+    await ref.put(designImgFile);
+    const imageUrl = await ref.getDownloadURL();
+    const featured = document.getElementById('newDesignFeaturedToggle').classList.contains('on');
+
+    designs.push({
+      id, title, imageUrl, thumbnail: imageUrl,
+      aspectRatio: '1:1', portrait: false,
+      category: 'design', categoryLabel: 'Graphic Design',
+      tags: ['design'], type: 'design',
+      featured, visible: true,
+      order: designs.length, addedAt: Date.now()
+    });
+    markDesignDirty(); renderDesignAll(); closeAddDesignModal();
+  } catch(e) {
+    err.textContent = 'Upload failed: ' + e.message;
+    btn.textContent = 'Upload & Add'; btn.disabled = false;
+  }
+}
+
+document.getElementById('addDesignModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('addDesignModal')) closeAddDesignModal();
 });
 
 // ── GA4 TRAFFIC ANALYTICS ──
@@ -1593,7 +1907,7 @@ let ga4ClientId = localStorage.getItem(GA4_CLIENT_KEY) || '';
 let trafficDateRange = '30';
 
 function hidePanels() {
-  ['videoPanel','trafficPanel','campaignsPanel'].forEach(id => {
+  ['videoPanel','trafficPanel','campaignsPanel','designPanel'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
   });

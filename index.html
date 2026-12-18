@@ -245,6 +245,7 @@ src="https://www.facebook.com/tr?id=1275243804483057&ev=PageView&noscript=1"
         <div class="dropdown-item" data-cat="realestate">Real Estate</div>
         <div class="dropdown-item" data-cat="reels">Social Reels</div>
         <div class="dropdown-item" data-cat="music">Music Videos</div>
+        <div class="dropdown-item" data-cat="design">Graphic Design</div>
       </div>
     </div>
     <a class="nav-link" href="about.html">About</a>
@@ -511,10 +512,15 @@ function makeTile(v, cols, rowSize) {
   tile.dataset.tags = (v.tags || [v.category]).join(',');
   tile.style.width  = `calc((100% - ${rowSize - 1} * var(--gap)) * ${cols} / 12)`;
 
+  const isDesign = v.type === 'design';
+  const imgAlt = isDesign
+    ? `${displayTitle} — Graphic Design by Stone Rock Studios`
+    : `${displayTitle} — ${v.categoryLabel} video by Stone Rock Studios`;
+
   tile.innerHTML = `
-    <div class="thumb-wrap" style="padding-bottom:${padding}%"><img src="${v.thumbnail}" alt="${displayTitle} — ${v.categoryLabel} video by Stone Rock Studios" loading="lazy"></div>
-    <div class="play-btn"><svg width="14" height="14" viewBox="0 0 16 16" fill="white"><path d="M4 2l10 6-10 6z"/></svg></div>
-    ${platformIcon(v.externalLink || '')}
+    <div class="thumb-wrap" style="padding-bottom:${padding}%"><img src="${v.thumbnail}" alt="${imgAlt}" loading="lazy"></div>
+    ${isDesign ? '' : `<div class="play-btn"><svg width="14" height="14" viewBox="0 0 16 16" fill="white"><path d="M4 2l10 6-10 6z"/></svg></div>`}
+    ${isDesign ? '' : platformIcon(v.externalLink || '')}
     <div class="tile-overlay"><div class="tile-info-left"><div class="tile-cat">${v.categoryLabel}</div><div class="tile-title">${displayTitle}</div>${roleHtml}</div>${clientHtml}</div>
   `;
 
@@ -555,19 +561,23 @@ function renderGrid(videos) {
 async function loadAll() {
   const statusMsg = document.getElementById('statusMsg');
   try {
-    const res  = await fetch(`${FIREBASE_URL}/videos.json`);
-    const data = await res.json();
+    const [videoRes, designRes] = await Promise.all([
+      fetch(`${FIREBASE_URL}/videos.json`),
+      fetch(`${FIREBASE_URL}/designs.json`)
+    ]);
+    const videoData  = await videoRes.json();
+    const designData = await designRes.json();
     if (statusMsg) statusMsg.remove();
 
-    if (!data) { renderGrid([]); return; }
+    const videoItems  = videoData  ? Object.values(videoData).filter(v => v.visible)  : [];
+    const designItems = designData ? Object.values(designData).filter(d => d.visible) : [];
 
-    allVideos = Object.values(data)
-      .filter(v => v.visible)
+    allVideos = [...videoItems, ...designItems]
       .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || a.order - b.order);
 
     renderGrid(allVideos);
 
-    const ytIds = allVideos.filter(v => !v.isManual && v.videoId).map(v => v.videoId);
+    const ytIds = allVideos.filter(v => !v.isManual && !v.type && v.videoId).map(v => v.videoId);
     loadYtViews(ytIds);
 
     const cat = new URLSearchParams(location.search).get('cat');
@@ -605,17 +615,30 @@ function openModal(v) {
   modalCounter.textContent = activeVideos.length > 1 ? `${activeIdx + 1} / ${activeVideos.length}` : '';
 
   const extContent = document.getElementById('modalExtContent');
-  if (v.isManual && v.externalLink) {
+  const extOverlay = document.getElementById('modalExtOverlay');
+  const extBtn     = document.getElementById('modalExtBtn');
+
+  if (v.type === 'design') {
+    modalFrame.src = '';
+    modalFrame.style.display = 'none';
+    extContent.classList.add('visible');
+    document.getElementById('modalExtThumb').src = v.imageUrl || v.thumbnail;
+    extOverlay.style.display = 'none';
+    extBtn.style.display = 'none';
+  } else if (v.isManual && v.externalLink) {
     modalFrame.src = '';
     modalFrame.style.display = 'none';
     extContent.classList.add('visible');
     document.getElementById('modalExtThumb').src = v.thumbnail;
-    const btn = document.getElementById('modalExtBtn');
-    btn.href = v.externalLink;
-    btn.textContent = 'Watch on ' + platformName(v.externalLink);
+    extOverlay.style.display = '';
+    extBtn.style.display = '';
+    extBtn.href = v.externalLink;
+    extBtn.textContent = 'Watch on ' + platformName(v.externalLink);
   } else {
     modalFrame.style.display = '';
     extContent.classList.remove('visible');
+    extOverlay.style.display = '';
+    extBtn.style.display = '';
     modalFrame.src = `https://www.youtube.com/embed/${v.videoId}?autoplay=1&modestbranding=1&rel=0`;
     gtag('event', 'video_start', {
       video_title: displayTitle,
@@ -639,6 +662,8 @@ function closeModal() {
   modalFrame.src = '';
   modalFrame.style.display = '';
   document.getElementById('modalExtContent').classList.remove('visible');
+  document.getElementById('modalExtOverlay').style.display = '';
+  document.getElementById('modalExtBtn').style.display = '';
 }
 document.getElementById('modalClose').addEventListener('click', closeModal);
 modalPrev.addEventListener('click', e => { e.stopPropagation(); navigateModal(-1); });
