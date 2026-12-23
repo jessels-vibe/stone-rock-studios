@@ -513,15 +513,17 @@ function makeTile(v, cols, rowSize) {
   tile.style.width  = `calc((100% - ${rowSize - 1} * var(--gap)) * ${cols} / 12)`;
 
   const isDesign = v.type === 'design';
+  const designCatLabel = v.designType === 'project' ? 'Design Project' : 'Graphic Design';
+  const tileLabel = isDesign ? designCatLabel : v.categoryLabel;
   const imgAlt = isDesign
-    ? `${displayTitle} — Graphic Design by Stone Rock Studios`
+    ? `${displayTitle} — ${designCatLabel} by Stone Rock Studios`
     : `${displayTitle} — ${v.categoryLabel} video by Stone Rock Studios`;
 
   tile.innerHTML = `
     <div class="thumb-wrap" style="padding-bottom:${padding}%"><img src="${v.thumbnail}" alt="${imgAlt}" loading="lazy"></div>
     ${isDesign ? '' : `<div class="play-btn"><svg width="14" height="14" viewBox="0 0 16 16" fill="white"><path d="M4 2l10 6-10 6z"/></svg></div>`}
     ${isDesign ? '' : platformIcon(v.externalLink || '')}
-    <div class="tile-overlay"><div class="tile-info-left"><div class="tile-cat">${v.categoryLabel}</div><div class="tile-title">${displayTitle}</div>${roleHtml}</div>${clientHtml}</div>
+    <div class="tile-overlay"><div class="tile-info-left"><div class="tile-cat">${tileLabel}</div><div class="tile-title">${displayTitle}</div>${roleHtml}</div>${clientHtml}</div>
   `;
 
   tile.addEventListener('click', () => {
@@ -601,7 +603,7 @@ const modalCounter = document.getElementById('modalCounter');
 function openModal(v) {
   const ratio = v.aspectRatio || (v.portrait ? '9:16' : '16:9');
   const displayTitle = v.customTitle || v.title;
-  const cat = v.categoryLabel || '';
+  const cat = v.type === 'design' ? (v.designType === 'project' ? 'Design Project' : 'Graphic Design') : (v.categoryLabel || '');
   const isPortrait = ['9:16','4:5'].includes(ratio);
   const mw = MODAL_WIDTH[ratio]   || (isPortrait ? 'min(360px,52vw)' : 'min(900px,92vw)');
   const mp = MODAL_PADDING[ratio] || (isPortrait ? 177.78 : 56.25);

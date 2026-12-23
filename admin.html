@@ -563,6 +563,7 @@ src="https://www.facebook.com/tr?id=1275243804483057&ev=PageView&noscript=1"
           <span style="width:80px" class="list-header-label">Image</span>
           <span style="flex:1" class="list-header-label">Title</span>
           <span style="width:80px" class="list-header-label">Ratio</span>
+          <span style="width:72px" class="list-header-label">Type</span>
           <span style="width:160px" class="list-header-label">Toggles</span>
           <span style="width:24px"></span>
         </div>
@@ -703,16 +704,8 @@ src="https://www.facebook.com/tr?id=1275243804483057&ev=PageView&noscript=1"
       <input class="form-input" type="text" id="newDesignTitle" placeholder="Album or project name">
     </div>
     <div class="form-group">
-      <label class="form-label">Image</label>
-      <div class="manual-thumb-drop" id="designThumbDrop" onclick="document.getElementById('designImgInput').click()" style="height:140px">
-        <img id="designThumbPreviewImg" src="" alt="" style="display:none;width:100%;height:100%;object-fit:cover">
-        <span id="designThumbLabel" style="font-size:11px;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase">↑ Upload Image</span>
-      </div>
-      <input type="file" id="designImgInput" accept="image/*" style="display:none" onchange="previewDesignImg(this)">
-    </div>
-    <div class="form-group">
       <label class="form-label">Aspect Ratio</label>
-      <select class="cat-select" id="newDesignRatioSelect" style="width:100%;padding:8px 10px;font-size:12px">
+      <select class="cat-select" id="newDesignRatioSelect" style="width:100%;padding:8px 10px;font-size:12px" onchange="updateDesignThumbPreview(this.value)">
         <option value="1:1">1:1 — Square (album cover)</option>
         <option value="16:9">16:9 — Landscape</option>
         <option value="9:16">9:16 — Vertical / Portrait</option>
@@ -720,6 +713,21 @@ src="https://www.facebook.com/tr?id=1275243804483057&ev=PageView&noscript=1"
         <option value="4:5">4:5 — Portrait</option>
         <option value="21:9">21:9 — Cinematic Wide</option>
       </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Image</label>
+      <div class="manual-thumb-drop" id="designThumbDrop" onclick="document.getElementById('designImgInput').click()" style="aspect-ratio:1/1;height:auto;max-height:260px">
+        <img id="designThumbPreviewImg" src="" alt="" style="display:none;width:100%;height:100%;object-fit:cover">
+        <span id="designThumbLabel" style="font-size:11px;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase">↑ Upload Image</span>
+      </div>
+      <input type="file" id="designImgInput" accept="image/*" style="display:none" onchange="previewDesignImg(this)">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Type</label>
+      <div class="modal-type-row">
+        <button class="modal-type-btn active" id="designTypeSingle" onclick="setNewDesignType('single')">Single Design</button>
+        <button class="modal-type-btn" id="designTypeProject" onclick="setNewDesignType('project')">Design Project</button>
+      </div>
     </div>
     <div style="display:flex;gap:8px;margin-bottom:16px">
       <span class="toggle-pill toggle-featured" id="newDesignFeaturedToggle" onclick="this.classList.toggle('on')">★ Featured</span>
@@ -1769,6 +1777,10 @@ function renderDesignList() {
       <select class="ratio-select" onchange="updateDesignRatio('${d.id}',this.value)">
         ${Object.keys(RATIO_MAP).map(r => `<option value="${r}"${(d.aspectRatio||'1:1')===r?' selected':''}>${r}</option>`).join('')}
       </select>
+      <select class="ratio-select" onchange="updateDesignField('${d.id}','designType',this.value)" style="color:var(--muted)">
+        <option value="single"${(d.designType||'single')==='single'?' selected':''}>Single</option>
+        <option value="project"${(d.designType||'single')==='project'?' selected':''}>Project</option>
+      </select>
       <div class="toggle-group">
         <span class="toggle-pill toggle-featured${d.featured ? ' on' : ''}" onclick="toggleDesignField('${d.id}','featured',this)">★ Featured</span>
         <span class="toggle-pill ${d.visible ? 'toggle-visible on' : 'toggle-hidden-pill on'}" onclick="toggleDesignVisible('${d.id}',this)">${d.visible ? '● Visible' : '✕ Hidden'}</span>
@@ -1858,6 +1870,17 @@ function deleteDesign(id) {
 function searchDesigns(q) { designSearchQuery = q; renderDesignList(); }
 
 // ── ADD DESIGN MODAL ──
+function updateDesignThumbPreview(ratio) {
+  const [w, h] = ratio.split(':');
+  const drop = document.getElementById('designThumbDrop');
+  drop.style.aspectRatio = `${w}/${h}`;
+}
+
+function setNewDesignType(type) {
+  document.getElementById('designTypeSingle').classList.toggle('active', type === 'single');
+  document.getElementById('designTypeProject').classList.toggle('active', type === 'project');
+}
+
 function openAddDesignModal() {
   document.getElementById('addDesignModal').classList.add('open');
   document.getElementById('newDesignTitle').value = '';
@@ -1866,6 +1889,8 @@ function openAddDesignModal() {
   document.getElementById('designThumbLabel').style.display = '';
   document.getElementById('designImgInput').value = '';
   document.getElementById('newDesignRatioSelect').value = '1:1';
+  document.getElementById('designThumbDrop').style.aspectRatio = '1/1';
+  setNewDesignType('single');
   document.getElementById('newDesignFeaturedToggle').classList.remove('on');
   document.getElementById('newDesignError').textContent = '';
   document.getElementById('newDesignAddBtn').textContent = 'Upload & Add';
@@ -1901,15 +1926,16 @@ async function confirmAddDesign() {
     const ref = storage.ref(`designs/${id}`);
     await ref.put(designImgFile);
     const imageUrl = await ref.getDownloadURL();
-    const ratio    = document.getElementById('newDesignRatioSelect').value;
-    const portrait = RATIO_MAP[ratio]?.portrait || false;
-    const featured = document.getElementById('newDesignFeaturedToggle').classList.contains('on');
+    const ratio      = document.getElementById('newDesignRatioSelect').value;
+    const portrait   = RATIO_MAP[ratio]?.portrait || false;
+    const featured   = document.getElementById('newDesignFeaturedToggle').classList.contains('on');
+    const designType = document.getElementById('designTypeProject').classList.contains('active') ? 'project' : 'single';
 
     designs.push({
       id, title, imageUrl, thumbnail: imageUrl,
       aspectRatio: ratio, portrait,
       category: 'design', categoryLabel: 'Graphic Design',
-      tags: ['design'], type: 'design',
+      tags: ['design'], type: 'design', designType,
       featured, visible: true,
       order: designs.length, addedAt: Date.now()
     });
