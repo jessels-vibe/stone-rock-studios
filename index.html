@@ -245,9 +245,9 @@ src="https://www.facebook.com/tr?id=1275243804483057&ev=PageView&noscript=1"
         <div class="dropdown-item" data-cat="realestate">Real Estate</div>
         <div class="dropdown-item" data-cat="reels">Social Reels</div>
         <div class="dropdown-item" data-cat="music">Music Videos</div>
-        <div class="dropdown-item" data-cat="design">Graphic Design</div>
       </div>
     </div>
+    <a class="nav-link" href="design.html">Design</a>
     <a class="nav-link" href="about.html">About</a>
     <a class="nav-link" href="shop.html">Shop</a>
     <a class="nav-cta" href="about.html">Get in Touch</a>
@@ -572,9 +572,13 @@ async function loadAll() {
     if (statusMsg) statusMsg.remove();
 
     const videoItems  = videoData  ? Object.values(videoData).filter(v => v.visible)  : [];
-    const designItems = designData ? Object.values(designData).filter(d => d.visible) : [];
+    const crossTagged = designData
+      ? Object.values(designData)
+          .filter(d => d.visible && d.crossCategory)
+          .map(d => ({ ...d, tags: ['design', d.crossCategory] }))
+      : [];
 
-    allVideos = [...videoItems, ...designItems]
+    allVideos = [...videoItems, ...crossTagged]
       .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || a.order - b.order);
 
     renderGrid(allVideos);

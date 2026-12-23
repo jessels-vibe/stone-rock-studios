@@ -561,9 +561,8 @@ src="https://www.facebook.com/tr?id=1275243804483057&ev=PageView&noscript=1"
         <div class="list-header">
           <span style="width:22px"></span>
           <span style="width:80px" class="list-header-label">Image</span>
-          <span style="flex:1" class="list-header-label">Title</span>
+          <span style="flex:1" class="list-header-label">Title / Type / Work page</span>
           <span style="width:80px" class="list-header-label">Ratio</span>
-          <span style="width:72px" class="list-header-label">Type</span>
           <span style="width:160px" class="list-header-label">Toggles</span>
           <span style="width:24px"></span>
         </div>
@@ -728,6 +727,20 @@ src="https://www.facebook.com/tr?id=1275243804483057&ev=PageView&noscript=1"
         <button class="modal-type-btn active" id="designTypeSingle" onclick="setNewDesignType('single')">Single Design</button>
         <button class="modal-type-btn" id="designTypeProject" onclick="setNewDesignType('project')">Design Project</button>
       </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Also show in Work page</label>
+      <select class="cat-select" id="newDesignCrossCategory" style="width:100%;padding:8px 10px;font-size:12px">
+        <option value="">No — Design page only</option>
+        <option value="moto">Yes — Moto</option>
+        <option value="food">Yes — Food & Drink</option>
+        <option value="lifestyle">Yes — Lifestyle</option>
+        <option value="documentary">Yes — Documentary</option>
+        <option value="events">Yes — Event Coverage</option>
+        <option value="realestate">Yes — Real Estate</option>
+        <option value="reels">Yes — Social Reels</option>
+        <option value="music">Yes — Music Videos</option>
+      </select>
     </div>
     <div style="display:flex;gap:8px;margin-bottom:16px">
       <span class="toggle-pill toggle-featured" id="newDesignFeaturedToggle" onclick="this.classList.toggle('on')">★ Featured</span>
@@ -1771,15 +1784,28 @@ function renderDesignList() {
       <div class="video-info">
         <div class="video-info-left">
           <input class="video-title-input" value="${esc(d.title)}" placeholder="Title..." oninput="updateDesignField('${d.id}','title',this.value)" ondragstart="event.stopPropagation()">
-          <div class="video-meta-row"><span class="video-id">${d.id}</span></div>
+          <div class="video-meta-row" style="gap:8px;flex-wrap:wrap">
+            <span class="video-id">${d.id}</span>
+            <select style="font-size:10px;background:#1a1a1a;border:1px solid var(--border);color:var(--muted);padding:2px 5px;font-family:inherit;cursor:pointer" onchange="updateDesignField('${d.id}','designType',this.value)">
+              <option value="single"${(d.designType||'single')==='single'?' selected':''}>Single Design</option>
+              <option value="project"${d.designType==='project'?' selected':''}>Design Project</option>
+            </select>
+            <select style="font-size:10px;background:#1a1a1a;border:1px solid var(--border);color:var(--muted);padding:2px 5px;font-family:inherit;cursor:pointer" onchange="updateDesignField('${d.id}','crossCategory',this.value)">
+              <option value=""${!d.crossCategory?' selected':''}>— Work page: off —</option>
+              <option value="moto"${d.crossCategory==='moto'?' selected':''}>Also in: Moto</option>
+              <option value="food"${d.crossCategory==='food'?' selected':''}>Also in: Food &amp; Drink</option>
+              <option value="lifestyle"${d.crossCategory==='lifestyle'?' selected':''}>Also in: Lifestyle</option>
+              <option value="documentary"${d.crossCategory==='documentary'?' selected':''}>Also in: Documentary</option>
+              <option value="events"${d.crossCategory==='events'?' selected':''}>Also in: Events</option>
+              <option value="realestate"${d.crossCategory==='realestate'?' selected':''}>Also in: Real Estate</option>
+              <option value="reels"${d.crossCategory==='reels'?' selected':''}>Also in: Reels</option>
+              <option value="music"${d.crossCategory==='music'?' selected':''}>Also in: Music Videos</option>
+            </select>
+          </div>
         </div>
       </div>
       <select class="ratio-select" onchange="updateDesignRatio('${d.id}',this.value)">
         ${Object.keys(RATIO_MAP).map(r => `<option value="${r}"${(d.aspectRatio||'1:1')===r?' selected':''}>${r}</option>`).join('')}
-      </select>
-      <select class="ratio-select" onchange="updateDesignField('${d.id}','designType',this.value)" style="color:var(--muted)">
-        <option value="single"${(d.designType||'single')==='single'?' selected':''}>Single</option>
-        <option value="project"${(d.designType||'single')==='project'?' selected':''}>Project</option>
       </select>
       <div class="toggle-group">
         <span class="toggle-pill toggle-featured${d.featured ? ' on' : ''}" onclick="toggleDesignField('${d.id}','featured',this)">★ Featured</span>
@@ -1891,6 +1917,7 @@ function openAddDesignModal() {
   document.getElementById('newDesignRatioSelect').value = '1:1';
   document.getElementById('designThumbDrop').style.aspectRatio = '1/1';
   setNewDesignType('single');
+  document.getElementById('newDesignCrossCategory').value = '';
   document.getElementById('newDesignFeaturedToggle').classList.remove('on');
   document.getElementById('newDesignError').textContent = '';
   document.getElementById('newDesignAddBtn').textContent = 'Upload & Add';
@@ -1926,16 +1953,17 @@ async function confirmAddDesign() {
     const ref = storage.ref(`designs/${id}`);
     await ref.put(designImgFile);
     const imageUrl = await ref.getDownloadURL();
-    const ratio      = document.getElementById('newDesignRatioSelect').value;
-    const portrait   = RATIO_MAP[ratio]?.portrait || false;
-    const featured   = document.getElementById('newDesignFeaturedToggle').classList.contains('on');
-    const designType = document.getElementById('designTypeProject').classList.contains('active') ? 'project' : 'single';
+    const ratio         = document.getElementById('newDesignRatioSelect').value;
+    const portrait      = RATIO_MAP[ratio]?.portrait || false;
+    const featured      = document.getElementById('newDesignFeaturedToggle').classList.contains('on');
+    const designType    = document.getElementById('designTypeProject').classList.contains('active') ? 'project' : 'single';
+    const crossCategory = document.getElementById('newDesignCrossCategory').value;
 
     designs.push({
       id, title, imageUrl, thumbnail: imageUrl,
       aspectRatio: ratio, portrait,
       category: 'design', categoryLabel: 'Graphic Design',
-      tags: ['design'], type: 'design', designType,
+      tags: ['design'], type: 'design', designType, crossCategory,
       featured, visible: true,
       order: designs.length, addedAt: Date.now()
     });

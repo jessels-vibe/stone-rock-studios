@@ -11,6 +11,33 @@
         ],
         "createdAt": "2026-11-07T22:57:17.959Z",
         "reason": "runtime-populated placeholders: src set by JS (hover preview, YouTube preview card, manual thumb upload)"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "/Users/jesseschneider/stone-rock-studios/index.html"
+        ],
+        "createdAt": "2026-12-23T01:36:38.352Z",
+        "reason": "modal img src set dynamically by openModal() — intentional empty placeholder, not a broken image"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "/Users/jesseschneider/stone-rock-studios/design.html"
+        ],
+        "createdAt": "2026-12-23T01:38:31.365Z",
+        "reason": "modalImg src set dynamically by openModal() — intentional empty placeholder"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "/Users/jesseschneider/stone-rock-studios/shop.html"
+        ],
+        "createdAt": "2026-12-23T01:39:04.118Z",
+        "reason": "modalImg src set dynamically by openModal() — intentional empty placeholder"
       }
     ]
   }
